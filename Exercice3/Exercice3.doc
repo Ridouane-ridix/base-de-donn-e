@@ -1,0 +1,102 @@
+I. Langage de Définition de Données (LDD)
+
+1. Créer la base de données SCOLARITE CREATE DATABASE SCOLARITE; USE SCOLARITE; 
+
+2. Script de création de la table NOTER (Contraintes incluses)
+
+
+CREATE TABLE NOTER (idn INT PRIMARY KEY, note DECIMAL(4,2) NOT NULL CHECK (note BETWEEN 0 AND 20), Jour DATE NOT NULL, ide INT, idm INT, FOREIGN KEY (ide) REFERENCES ETUDIANT(ide), FOREIGN KEY (idm) REFERENCES MATIERE(idm));  (Note : La contrainte CHECK sur Jour a été retirée car MySQL ne permet pas de fonctions dynamiques comme CURDATE() dans un CHECK.)
+
+
+
+3. Nationalité par défaut 'nigerienne'
+
+
+ALTER TABLE ETUDIANT MODIFY nationalite VARCHAR(50) DEFAULT 'nigerienne'; 
+
+
+4. Modifier le type de GENRE en VARCHAR(7)
+
+
+ALTER TABLE ETUDIANT MODIFY genre VARCHAR(7); 
+
+5. Ajouter la colonne DESACTIVE dans FILIERE
+
+
+ALTER TABLE FILIERE ADD desactive INT(1) DEFAULT 0; 
+
+
+6. Supprimer la clé étrangère entre FILIERE et NIVEAU
+
+
+ALTER TABLE FILIERE DROP FOREIGN KEY idniveau; (Note : idniveau est le nom standard de la colonne servant de clé dans le document.) 
+
+
+
+7. Supprimer la colonne NATIONALITE
+
+
+ALTER TABLE ETUDIANT DROP COLUMN nationalite; 
+
+8. Créer l'index IdxMat
+
+
+CREATE INDEX IdxMat ON ETUDIANT(matricule); 
+
+9. Créer la table BackupNOTE2023
+
+
+CREATE TABLE BackupNOTE2023 AS SELECT * FROM NOTER WHERE YEAR(Jour) = 2023; 
+
+II. Langage de Manipulation de Données (LMD)
+10. Insérer un enregistrement dans NOTER
+
+
+INSERT INTO NOTER (idn, note, Jour, ide, idm) VALUES (1, 15.5, '2023-06-12', 10, 101); 
+
+11. Charger le fichier niveau.csv LOAD DATA INFILE 'niveau.csv' INTO TABLE NIVEAU FIELDS TERMINATED BY ';' LINES TERMINATED BY '\n'; 
+
+12. Dump de la base de données (Commande console)
+
+
+mysqldump -u root -p SCOLARITE > scolarite.sql 
+
+13. Modifier le nom de la filière 13
+
+
+UPDATE FILIERE SET filiere = 'Intelligence Artificielle' WHERE idFiliere = 13; 
+
+
+14. Supprimer les enregistrements (IDs 150 à 173)
+
+
+DELETE FROM NOTER WHERE idn BETWEEN 150 AND 173; 
+
+
+III. Langage d’Interrogation de Données (LID)
+
+15. Étudiants sans note en 2024 : SELECT matricule, nom, prenom FROM ETUDIANT WHERE ide NOT IN (SELECT ide FROM NOTER WHERE YEAR(Jour) = 2024);
+
+16. Moyenne par étudiant en 2023 : SELECT E.matricule, NI.nivequ, SUM(N.note * M.coefficient)/SUM(M.coefficient) AS moyenne FROM ETUDIANT E JOIN NOTER N ON E.ide = N.ide JOIN MATIERE M ON N.idm = M.idm JOIN NIVEAU NI ON E.idniveau = NI.idniveau WHERE YEAR(N.Jour) = 2023 GROUP BY E.ide, E.matricule, NI.nivequ;
+
+17. Admis Licence 2 Informatique 2023 : SELECT E.nom, E.prenom FROM ETUDIANT E JOIN NOTER N ON E.ide = N.ide JOIN MATIERE M ON N.idm = M.idm JOIN NIVEAU NI ON E.idniveau = NI.idniveau JOIN FILIERE F ON E.idFiliere = F.idFiliere WHERE NI.nivequ = 'Licence 2' AND F.filiere = 'Informatique' AND YEAR(N.Jour) = 2023 GROUP BY E.ide HAVING SUM(N.note * M.coefficient)/SUM(M.coefficient) >= 10;
+
+18. Nombre redoublants Master 1 Télécoms 2023 : SELECT COUNT(*) FROM (SELECT E.ide FROM ETUDIANT E JOIN NOTER N ON E.ide = N.ide JOIN MATIERE M ON N.idm = M.idm JOIN NIVEAU NI ON E.idniveau = NI.idniveau JOIN FILIERE F ON E.idFiliere = F.idFiliere WHERE NI.nivequ = 'Master 1' AND F.filiere = 'Télécoms' AND YEAR(N.Jour) = 2023 GROUP BY E.ide HAVING SUM(N.note * M.coefficient)/SUM(M.coefficient) < 10) AS Sub;
+
+19. Pourcentage redoublants Master 1 Télécoms 2023 : SELECT (COUNT(CASE WHEN moy < 10 THEN 1 END) * 100 / COUNT(*)) AS Pourcentage FROM (SELECT SUM(N.note * M.coefficient)/SUM(M.coefficient) AS moy FROM ETUDIANT E JOIN NOTER N ON E.ide = N.ide JOIN MATIERE M ON N.idm = M.idm JOIN FILIERE F ON E.idFiliere = F.idFiliere JOIN NIVEAU NI ON E.idniveau = NI.idniveau WHERE NI.nivequ = 'Master 1' AND F.filiere = 'Télécoms' AND YEAR(N.Jour) = 2023 GROUP BY E.ide) AS Res;
+
+20. Niveau avec le plus de redoublants en 2023 : SELECT NI.nivequ FROM ETUDIANT E JOIN NOTER N ON E.ide = N.ide JOIN MATIERE M ON N.idm = M.idm JOIN NIVEAU NI ON E.idniveau = NI.idniveau WHERE YEAR(N.Jour) = 2023 GROUP BY NI.idniveau HAVING SUM(N.note * M.coefficient)/SUM(M.coefficient) < 10 ORDER BY COUNT(*) DESC LIMIT 1;
+
+21. Moyenne du premier Licence 3 RH 2022 : SELECT SUM(N.note * M.coefficient)/SUM(M.coefficient) AS MoyMajor FROM ETUDIANT E JOIN NOTER N ON E.ide = N.ide JOIN MATIERE M ON N.idm = M.idm JOIN FILIERE F ON E.idFiliere = F.idFiliere JOIN NIVEAU NI ON E.idniveau = NI.idniveau WHERE NI.nivequ = 'Licence 3' AND F.filiere = 'Ressources Humaines' AND YEAR(N.Jour) = 2022 GROUP BY E.ide ORDER BY MoyMajor DESC LIMIT 1;
+
+22. Les cinq (5) étudiants de la Licence 1 de la filière informatique, en 2023 SELECT E.nom, E.prenom FROM ETUDIANT E JOIN NIVEAU NI ON E.idniveau = NI.idniveau JOIN FILIERE F ON E.idFiliere = F.idFiliere WHERE NI.nivequ = 'Licence 1' AND F.filiere = 'Informatique' LIMIT 5;
+
+23. Les trois étudiants de Master 2 de la filière Informatique ayant plus de 14 de moyenne en 2023 SELECT E.nom, E.prenom FROM ETUDIANT E JOIN NOTER N ON E.ide = N.ide JOIN MATIERE M ON N.idm = M.idm JOIN NIVEAU NI ON E.idniveau = NI.idniveau JOIN FILIERE F ON E.idFiliere = F.idFiliere WHERE NI.nivequ = 'Master 2' AND F.filiere = 'Informatique' AND YEAR(N.Jour) = 2023 GROUP BY E.ide HAVING SUM(N.note * M.coefficient) / SUM(M.coefficient) > 14 LIMIT 3;
+
+24. Nombre de filles admises en 2022, en Licence 3 de la filière Marketing SELECT COUNT(*) FROM ETUDIANT E JOIN NOTER N ON E.ide = N.ide JOIN MATIERE M ON N.idm = M.idm JOIN NIVEAU NI ON E.idniveau = NI.idniveau JOIN FILIERE F ON E.idFiliere = F.idFiliere WHERE E.genre = 'F' AND NI.nivequ = 'Licence 3' AND F.filiere = 'Marketing' AND YEAR(N.Jour) = 2022 GROUP BY E.ide HAVING SUM(N.note * M.coefficient) / SUM(M.coefficient) >= 10;
+
+25. Pourcentage des filles admises en 2022, en Licence 3 de la filière Marketing SELECT (COUNT(CASE WHEN moy >= 10 THEN 1 END) * 100 / COUNT(*)) AS Pourcentage_Filles FROM (SELECT SUM(N.note * M.coefficient) / SUM(M.coefficient) AS moy FROM ETUDIANT E JOIN NOTER N ON E.ide = N.ide JOIN MATIERE M ON N.idm = M.idm JOIN NIVEAU NI ON E.idniveau = NI.idniveau JOIN FILIERE F ON E.idFiliere = F.idFiliere WHERE E.genre = 'F' AND NI.nivequ = 'Licence 3' AND F.filiere = 'Marketing' AND YEAR(N.Jour) = 2022 GROUP BY E.ide) AS Stats;
+
+26. Nombre d’étudiants admis par genre, par niveau et par filière en 2022 SELECT E.genre, NI.nivequ, F.filiere, COUNT(*) FROM ETUDIANT E JOIN NOTER N ON E.ide = N.ide JOIN MATIERE M ON N.idm = M.idm JOIN NIVEAU NI ON E.idniveau = NI.idniveau JOIN FILIERE F ON E.idFiliere = F.idFiliere WHERE YEAR(N.Jour) = 2022 GROUP BY E.genre, NI.nivequ, F.filiere HAVING SUM(N.note * M.coefficient) / SUM(M.coefficient) >= 10;
+
+27. Moyenne du premier de la Licence 3 de la filiere ‘Ressources Humaines’ en 2022 SELECT SUM(N.note * M.coefficient) / SUM(M.coefficient) AS Moyenne_Major FROM ETUDIANT E JOIN NOTER N ON E.ide = N.ide JOIN MATIERE M ON N.idm = M.idm JOIN NIVEAU NI ON E.idniveau = NI.idniveau JOIN FILIERE F ON E.idFiliere = F.idFiliere WHERE NI.nivequ = 'Licence 3' AND F.filiere = 'Ressources Humaines' AND YEAR(N.Jour) = 2022 GROUP BY E.ide ORDER BY Moyenne_Major DESC LIMIT 1;
